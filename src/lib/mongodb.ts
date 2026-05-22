@@ -1,0 +1,33 @@
+import { MongoClient } from "mongodb";
+
+if (!process.env.DATABASE_URL) {
+  throw new Error('Invalid/Missing environment variable: "DATABASE_URL"');
+}
+
+const uri = process.env.DATABASE_URL;
+const options = {};
+
+let client;
+let clientPromise: Promise<MongoClient>;
+
+if (process.env.NODE_ENV === "development") {
+  // En développement, utilisez une variable globale pour que la valeur
+  // soit conservée lors des rechargements de modules causés par HMR (Hot Module Replacement).
+  let globalWithMongo = global as typeof globalThis & {
+    _mongoClientPromise?: Promise<MongoClient>;
+  };
+
+  if (!globalWithMongo._mongoClientPromise) {
+    client = new MongoClient(uri, options);
+    globalWithMongo._mongoClientPromise = client.connect();
+  }
+  clientPromise = globalWithMongo._mongoClientPromise;
+} else {
+  // En production, il est préférable de ne pas utiliser de variable globale.
+  client = new MongoClient(uri, options);
+  clientPromise = client.connect();
+}
+
+// Exportez un MongoClientPromise à l'échelle du module. Par exemple,
+// en le partageant, il peut être partagé entre les fonctions.
+export default clientPromise;
